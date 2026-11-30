@@ -3,3 +3,8 @@
 *.log
 .DS_Store
 Thumbs.db
+
+# Carpetas de proyecto destino (no pertenecen al instalador)
+.claude/
+.opencode/
+.local-memory-net/
