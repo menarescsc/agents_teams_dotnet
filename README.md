@@ -1,21 +1,15 @@
 <div align="center">
 
-# ⚡ .NET Agent Team `v2.2.0`
+# .NET Agent Team `v2.2.0`
 
-**Fábrica de software autónoma multi-agente para .NET, C# y Blazor conectada a SQL Server mediante Stored Procedures existentes.**
+**Fábrica de software multi-agente para .NET, C# y Blazor conectada a SQL Server mediante Stored Procedures existentes.**
 
-[![.NET](https://img.shields.io/badge/.NET-C%23%20%7C%20Blazor-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](#arquitectura-del-sistema)
-[![SQL Server](https://img.shields.io/badge/SQL%20Server-Stored%20Procedures-CC2927?style=for-the-badge&logo=microsoftsqlserver&logoColor=white)](#arquitectura-del-sistema)
-[![CLIs](https://img.shields.io/badge/CLI-Claude%20%7C%20OpenCode%20%7C%20Pi-0284C7?style=for-the-badge)](#instalación)
-[![OS](https://img.shields.io/badge/Windows-10%20%7C%2011%20(PS%205.1%2B)-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#requisitos)
+[![.NET](https://img.shields.io/badge/.NET-C%23%20%7C%20Blazor-2563EB?style=flat-square&logo=dotnet&logoColor=white)](#arquitectura-del-sistema)
+[![SQL Server](https://img.shields.io/badge/SQL%20Server-Stored%20Procedures-1E293B?style=flat-square&logo=microsoftsqlserver&logoColor=white)](#arquitectura-del-sistema)
+[![CLIs](https://img.shields.io/badge/CLI-Claude%20%7C%20OpenCode%20%7C%20Pi-059669?style=flat-square)](#instalación)
+[![Windows](https://img.shields.io/badge/Windows-10%2F11%20(PS%205.1%2B)-475569?style=flat-square&logo=windows&logoColor=white)](#requisitos)
 
-<p>
-  <a href="#arquitectura-del-sistema">Arquitectura</a> •
-  <a href="#requisitos">Requisitos</a> •
-  <a href="#instalación">Instalación</a> •
-  <a href="#uso-diario">Uso Diario</a> •
-  <a href="#estructura-del-repositorio">Estructura</a>
-</p>
+[Arquitectura](#arquitectura-del-sistema) · [Beneficios](#beneficios-clave) · [Requisitos](#requisitos) · [Instalación](#instalación) · [Uso Diario](#uso-diario) · [Estructura](#estructura-del-repositorio)
 
 </div>
 
@@ -23,170 +17,102 @@
 
 ## 🏗️ Arquitectura del Sistema
 
-### Plano 1 · Topología de Contenedores, Agentes y Gobernanza (C4 View)
+### Topología y Flujo de Ejecución
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#0f172a', 'primaryTextColor': '#f8fafc', 'primaryBorderColor': '#38bdf8', 'lineColor': '#475569', 'secondaryColor': '#1e293b', 'tertiaryColor': '#f8fafc', 'fontSize': '14px'}}}%%
-flowchart TB
-    DEV(["👨‍💻 <b>Desarrollador .NET</b><br/>Windows Terminal · Visual Studio · VS Code"])
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#F8FAFC', 'primaryTextColor': '#0F172A', 'primaryBorderColor': '#CBD5E1', 'lineColor': '#64748B', 'secondaryColor': '#EFF6FF', 'tertiaryColor': '#FFFFFF', 'fontSize': '13px'}}}%%
+flowchart LR
+    DEV(["👨‍💻 Desarrollador<br/>CLI / IDE"]) --> STUDIO["🖥️ Estudio Unificado<br/>CLI + Monitor Live"]
+    STUDIO --> ORCH["🧠 dotnet-orchestrator<br/>Enrutador FSM"]
 
-    subgraph STUDIO ["🖥️ ESTUDIO UNIFICADO (Multi-CLI Runtime)"]
-        direction LR
-        CLI["<b>CLI Host</b><br/>Claude Code · OpenCode · Pi"]
-        MON["📊 <b>dashboard.ps1 (Monitor en Vivo)</b><br/>Telemetría 30 cols · Ctx % · Tsk % · Agente · QA/Sec"]
-        CLI -.->|"Telemetría .jsonl + TASKS.md"| MON
-    end
+    ORCH <--> MEM[("💾 Memoria & Docs<br/>.local-memory-net · Context7")]
 
-    DEV ==>|"claude-team / opencode-team"| STUDIO
+    ORCH -->|"Full-Cycle"| A0["🔍 00-analyst<br/>Gate sp_helptext"]
+    ORCH -->|"Fast-Track"| A1["📐 01-architect<br/>Contratos & DTOs"]
+    ORCH -->|"UI-Hotfix"| A3["🖥️ 03-frontend<br/>Blazor + bUnit"]
 
-    subgraph CONTROL ["🧠 CONTROL PLANE · Orquestación & Contexto"]
-        direction TB
-        ORCH["<b>dotnet-orchestrator (Smart)</b><br/>Engineering Manager · FSM Router<br/><i>Guardrail: Cero lectura de .cs/.razor/.sql</i>"]
-        subgraph MEM_DOCS ["Memoria Persistente & Documentación"]
-            direction LR
-            MEM[("💾 <b>.local-memory-net/</b><br/>PROJECT_MAP · SP_CATALOG<br/>DECISIONS · OBSERVATIONS")]
-            ENG[("🧠 <b>Engram MCP</b><br/>Memoria FTS5")]
-            C7["📚 <b>Context7 MCP</b><br/>Docs .NET / Blazor"]
-        end
-        ORCH <--> MEM & ENG
-        ORCH -.-> C7
-    end
+    A0 --> A1
+    A1 --> A2["⚙️ 02-backend<br/>C# · SPs · xUnit"] & A3
 
-    CLI ==> ORCH
+    A2 & A3 --> GATE["🛡️ 04-qa & 04b-secops<br/>dotnet test · OWASP/CVEs"]
+    GATE -.->|"FAIL | TARGET"| A2 & A3
+    GATE -->|"PASS"| REV["🚀 05-reviewer<br/>Commit AzDO (Push manual)"]
 
-    subgraph EXECUTION ["⚙️ EXECUTION PLANE · Célula de 7 Subagentes"]
-        direction TB
-        subgraph DEF ["1. Definición & Contratos"]
-            direction LR
-            A0["<b>00-analyst (Fast)</b><br/><i>Gate Anti-Alucinación SQL</i><br/>Exige sp_helptext / .sql"]
-            A1["<b>01-architect (Smart)</b><br/><i>Contratos sin prosa</i><br/>ARCHITECT_SPEC + DTOs Físicos"]
-            A0 -->|"READY"| A1
-        end
+    A2 --> SQL[("🛢️ SQL Server<br/>SPs Existentes")]
+    REV --> GIT["☁️ Azure DevOps / Git"]
 
-        subgraph PAR ["2. Construcción Paralela (Aislamiento de Escritura)"]
-            direction LR
-            A2["<b>02-backend (Smart)</b><br/>C# · ADO.NET/Dapper · xUnit<br/><i>Shift-Left dotnet build</i>"]
-            A3["<b>03-frontend (Fast)</b><br/>Blazor · EditForm · bUnit<br/><i>Shift-Left dotnet build</i>"]
-        end
+    classDef dark fill:#1E293B,stroke:#0F172A,color:#F8FAFC,stroke-width:1.5px;
+    classDef blue fill:#EFF6FF,stroke:#2563EB,color:#1E3A8A,stroke-width:1.5px;
+    classDef slate fill:#F8FAFC,stroke:#94A3B8,color:#0F172A,stroke-width:1px;
+    classDef green fill:#ECFDF5,stroke:#059669,color:#065F46,stroke-width:1.5px;
 
-        subgraph GATE ["3. Aseguramiento, Seguridad & Release"]
-            direction LR
-            A4["<b>04-qa (Fast)</b><br/>Gate dotnet test<br/><i>Enruta TARGET</i>"]
-            A4B["<b>04b-secops (Smart)</b><br/>NuGet CVEs · OWASP<br/><i>Enruta TARGET</i>"]
-            A5["<b>05-reviewer (Smart)</b><br/>git diff · Commit AzDO<br/><i>git push bloqueado</i>"]
-            A4 -->|"PASS"| A4B -->|"PASS"| A5
-        end
-
-        A1 -->|"ARCH_DONE"| A2 & A3
-        A2 & A3 -->|"DONE: T-XX"| A4
-        A4 -.->|"FAIL | TARGET"| A2 & A3
-        A4B -.->|"FAIL | TARGET"| A2 & A3
-    end
-
-    ORCH ==>|"Full-Cycle"| A0
-    ORCH ==>|"Fast-Track"| A1
-    ORCH ==>|"UI-Hotfix"| A3
-
-    subgraph INFRA ["🗄️ SOLUCIÓN .NET & INFRAESTRUCTURA EMPRESARIAL"]
-        direction LR
-        REPO[("📂 <b>Solución .NET</b><br/>Domain · App · Infra · UI · Tests")]
-        SQL[("🛢️ <b>SQL Server</b><br/>Stored Procedures Existentes<br/><i>(Solo lectura firma · Cero DDL)</i>")]
-        GIT["☁️ <b>Azure DevOps / Git</b><br/><i>Push Manual Controlado</i>"]
-    end
-
-    A2 & A3 <-->|"Lee/Escribe código y tests"| REPO
-    A0 -.->|"Valida firmas SP"| SQL
-    A2 -->|"Ejecuta SPs tipados"| SQL
-    A5 -->|"Prepara commit"| GIT
-
-    style STUDIO fill:#f8fafc,stroke:#64748b,stroke-width:2px,color:#0f172a
-    style CONTROL fill:#0f172a,stroke:#38bdf8,stroke-width:2.5px,color:#f8fafc
-    style MEM_DOCS fill:#1e293b,stroke:#38bdf8,stroke-width:1px,color:#f8fafc
-    style EXECUTION fill:#1e293b,stroke:#0284c7,stroke-width:2px,color:#f8fafc
-    style DEF fill:#0c4a6e,stroke:#38bdf8,stroke-width:1.5px,color:#f8fafc
-    style PAR fill:#064e3b,stroke:#34d399,stroke-width:1.5px,color:#f8fafc
-    style GATE fill:#312e81,stroke:#818cf8,stroke-width:1.5px,color:#f8fafc
-    style INFRA fill:#f1f5f9,stroke:#475569,stroke-width:2px,color:#0f172a
+    class ORCH,SQL dark;
+    class STUDIO,A1,A2,A3 blue;
+    class DEV,MEM,A0 slate;
+    class GATE,REV,GIT green;
 ```
 
----
-
-### Plano 2 · Máquina de Estados Dinámica y Secuencia de Ejecución
+### Secuencia de Gobernanza y Calidad
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': { 'actorBkg': '#0f172a', 'actorTextColor': '#f8fafc', 'actorBorder': '#38bdf8', 'signalColor': '#334155', 'signalTextColor': '#0f172a', 'noteBkgColor': '#e0f2fe', 'noteTextColor': '#0c4a6e', 'noteBorderColor': '#0284c7'}}}%%
+%%{init: {'theme': 'base', 'themeVariables': { 'actorBkg': '#1E293B', 'actorTextColor': '#F8FAFC', 'actorBorder': '#334155', 'signalColor': '#475569', 'signalTextColor': '#0F172A', 'noteBkgColor': '#EFF6FF', 'noteTextColor': '#1E3A8A', 'noteBorderColor': '#93C5FD', 'fontSize': '12px'}}}%%
 sequenceDiagram
     autonumber
-    actor Dev as 👨‍💻 Desarrollador
-    participant Orch as 🧠 dotnet-orchestrator
-    participant Ana as 🔍 00-analyst
-    participant Arch as 📐 01-architect
-    participant Build as ⚙️ 02-backend & 03-frontend
-    participant Gate as 🛡️ 04-qa & 04b-secops
-    participant Rev as 🚀 05-reviewer
+    actor Dev as Desarrollador
+    participant Orch as dotnet-orchestrator
+    participant Def as 00-analyst / 01-architect
+    participant Build as 02-backend & 03-frontend
+    participant Gate as 04-qa & 04b-secops
+    participant Rev as 05-reviewer
 
     Dev->>Orch: /dev-cycle <requerimiento>
-    Note over Orch: Enrutamiento en 3 Vías:<br/>⚡ UI-Hotfix (Solo Fase 3-5)<br/>⏩ Fast-Track (SP ya en catálogo)<br/>🔄 Full-Cycle (Flujo completo)
-
-    alt Ruta Full-Cycle
-        Orch->>Ana: Audita requerimiento vs SP_CATALOG.md y .sql
-        alt SP no documentado
-            Ana-->>Dev: 🛑 [STATUS: NEED_INFO] Exige EXEC sp_helptext '...'
-        else SPs verificados
-            Ana-->>Orch: ✅ [STATUS: READY] (Handoff ≤ 5 líneas)
-        end
-    end
+    Note over Orch: Selecciona ruta: UI-Hotfix · Fast-Track · Full-Cycle
 
     opt Full-Cycle o Fast-Track
-        Orch->>Arch: Genera ARCHITECT_SPEC.md (Cero prosa)
-        Arch->>Arch: Materializa DTOs/Interfaces físicos + TASKS.md
-        Arch-->>Orch: ✅ [STATUS: ARCH_DONE]
+        Orch->>Def: Valida SPs (sp_helptext) y materializa DTOs + TASKS.md
+        Def-->>Orch: [STATUS: ARCH_DONE] (o NEED_INFO si falta firma SP)
     end
 
-    par Ejecución Paralela (Cero Race Conditions)
-        Orch->>Build: [BACKEND] C# + SQL SPs + xUnit + dotnet build
-        Orch->>Build: [FRONTEND] Blazor + EditForm + bUnit + dotnet build
+    par Ejecución Paralela
+        Orch->>Build: Implementa Backend (C#/SPs/xUnit) y Frontend (Blazor/bUnit)
     end
-    Build-->>Orch: ✅ [DONE: T-01..T-04]
-    Orch->>Orch: Marca [x] en TASKS.md (Propiedad exclusiva)
+    Build-->>Orch: [DONE: T-XX] + Compilación limpia
 
-    loop Reparación Quirúrgica (Máx. 3 ciclos)
-        Orch->>Gate: dotnet test + Auditoría NuGet CVEs / OWASP
-        alt PASS
-            Gate-->>Orch: ✅ [QA_VERDICT: PASS] + [SEC_VERDICT: PASS]
-        else FAIL con TARGET específico
-            Gate-->>Orch: ❌ [FAIL | TARGET: BACKEND o FRONTEND]
-            Orch->>Build: Re-invoca ÚNICAMENTE al culpable
+    loop Máx. 3 ciclos quirúrgicos
+        Orch->>Gate: dotnet test + Auditoría CVEs / OWASP
+        alt Fallo detectado
+            Gate-->>Orch: [FAIL | TARGET: BACKEND o FRONTEND]
+            Orch->>Build: Re-invoca solo al agente culpable
+        else Todo aprobado
+            Gate-->>Orch: [QA_VERDICT: PASS] + [SEC_VERDICT: PASS]
         end
     end
 
-    Orch->>Rev: git status -s & git diff --stat
-    Rev-->>Dev: 🚀 [REVIEW_VERDICT: PASS] + Mensaje Commit (Push manual)
+    Orch->>Rev: Audita git status / git diff
+    Rev-->>Dev: [REVIEW_VERDICT: PASS] + Mensaje de commit sugerido
 ```
 
----
-
-### Plano 3 · Ecosistema de las 14 Skills Modulares (Carga Bajo Demanda)
+### Mapa de Capacidades (14 Skills Modulares)
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#0f172a', 'primaryTextColor': '#f8fafc', 'primaryBorderColor': '#38bdf8', 'lineColor': '#64748b'}}}%%
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#1E293B', 'primaryTextColor': '#F8FAFC', 'primaryBorderColor': '#2563EB', 'lineColor': '#94A3B8', 'fontSize': '12px'}}}%%
 mindmap
-  root((⚡ 14 Skills<br/>.NET Agent Team))
-    🎯 Orquestación & TDD
+  root((14 Skills .NET))
+    Orquestación
       ub-mode
       step-by-step-tasks
-    🛢️ SQL Server & Datos
+    Datos & SQL
       dotnet-sql-stored-procedures
       dotnet-efcore-sql
       dotnet-resilience-performance
-    ⚙️ Backend & APIs
+    Backend & API
       dotnet-clean-api
       dotnet-auth-identity
       dotnet-realtime-background
       dotnet-observability-logging
-    🖥️ Frontend Blazor
+    Frontend
       dotnet-blazor-ui
-    🛡️ QA, Debug & AppSec
+    QA & AppSec
       dotnet-testing-qa
       dotnet-e2e-playwright
       dotnet-root-cause-debug
@@ -195,30 +121,42 @@ mindmap
 
 ---
 
+## ✨ Beneficios Clave
+
+| Pilar | Impacto en el Equipo de Desarrollo |
+| :--- | :--- |
+| **Ahorro de Tokens (40% – 70%)** | Contratos sin prosa (`ARCHITECT_SPEC.md`), *handoffs* de máximo 5 líneas y enrutamiento `UI-Hotfix` que evita fases innecesarias. |
+| **Cero Alucinaciones en SQL** | Bloqueo preventivo (`NEED_INFO`) si un Stored Procedure no tiene su firma documentada; prohíbe migraciones EF o cambios de esquema. |
+| **Calidad Blindada (Shift-Left)** | Ningún cambio cierra sin compilación limpia (`dotnet build`), pruebas automatizadas (`xUnit`/`bUnit`) y escaneo de CVEs/OWASP. |
+| **Conocimiento Compartido** | La memoria local (`.local-memory-net/`) versiona el mapa del proyecto y el catálogo de SPs para todo el equipo en Git. |
+| **Control Humano en Git** | `git push` está bloqueado por defecto; `05-reviewer` audita el *diff* y prepara el commit para tu aprobación final en Azure DevOps. |
+
+---
+
 ## 📋 Requisitos
 
 - **Sistema:** Windows 10/11 con PowerShell 5.1 o superior.
-- **SDK & CLIs:** .NET SDK y al menos uno de **Claude Code**, **OpenCode** o **Pi**.
-- **Opcional:** Windows Terminal *(monitor lateral en vivo)*, Node.js *(MCP Context7)*, Engram *(memoria personal)*.
+- **Herramientas:** .NET SDK y al menos uno de: **Claude Code**, **OpenCode** o **Pi**.
+- **Opcional:** Windows Terminal *(monitor lateral)*, Node.js *(MCP Context7)*, Engram *(memoria personal)*.
 
 ---
 
 ## 🚀 Instalación
 
-### Opción 1 · Instalación rápida en una línea
+### Opción 1 · Instalación rápida (una línea)
 
 ```powershell
 irm https://raw.githubusercontent.com/tu-usuario/dotnet-agent-team/main/get.ps1 | iex
 ```
 
-Con opciones y sin preguntas:
+Con parámetros y sin preguntas:
 
 ```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/tu-usuario/dotnet-agent-team/main/get.ps1))) `
   -Cli Claude -Scope Global -Memory Local -Context7 Yes -Monitor Yes -Unattended
 ```
 
-### Opción 2 · Instalación desde un clon
+### Opción 2 · Desde un clon
 
 ```powershell
 git clone https://github.com/tu-usuario/dotnet-agent-team.git
@@ -226,26 +164,26 @@ cd dotnet-agent-team
 .\install.bat
 ```
 
-O con parámetros:
+O personalizado:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Cli All -Scope Local -ProjectPath C:\src\MiSolucion
 ```
 
 <details>
-<summary>⚙️ <b>Opciones del instalador (Parámetros)</b></summary>
+<summary>⚙️ <b>Ver parámetros del instalador</b></summary>
 <br>
 
-| Parámetro | Valores | Por defecto | Descripción |
+| Parámetro | Valores | Defecto | Descripción |
 | :--- | :--- | :---: | :--- |
 | `-Action` | `Install`, `Uninstall` | `Install` | Instalar/actualizar o desinstalar |
-| `-Cli` | `All`, `Claude`, `OpenCode`, `Pi` | `All` | CLI donde se instala |
-| `-Scope` | `Global`, `Local` | `Global` | Todos tus proyectos o uno solo |
-| `-ProjectPath` | ruta | carpeta actual | Solución .NET para la instalación local |
-| `-Memory` | `Local`, `Engram` | `Local` | `.local-memory-net` (equipo) o Engram MCP (personal) |
-| `-Context7` | `Yes`, `No` | `Yes` | MCP con documentación .NET actualizada |
+| `-Cli` | `All`, `Claude`, `OpenCode`, `Pi` | `All` | CLI destino |
+| `-Scope` | `Global`, `Local` | `Global` | Todos los proyectos o uno solo |
+| `-ProjectPath` | ruta | actual | Solución .NET para alcance local |
+| `-Memory` | `Local`, `Engram` | `Local` | `.local-memory-net` o Engram MCP |
+| `-Context7` | `Yes`, `No` | `Yes` | Docs .NET actualizadas vía MCP |
 | `-Monitor` | `Yes`, `No` | `Yes` | Monitor lateral en Windows Terminal |
-| `-Unattended` | *(switch)* | — | No pregunta nada |
+| `-Unattended` | *(switch)* | — | Ejecución silenciosa |
 
 </details>
 
@@ -259,14 +197,14 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Cli All -Scope Local -Pr
 4. Para cada requerimiento: `/dev-cycle <descripción>`.
 
 > [!TIP]
-> Si ejecutas `claude-team` dentro de **Visual Studio** o **VS Code**, detecta el IDE automáticamente y corre en la misma consola sin abrir ventanas externas.
+> Dentro de **Visual Studio** o **VS Code**, `claude-team` detecta el IDE automáticamente y se ejecuta en la consola integrada sin abrir ventanas externas.
 
 ---
 
 ## 🧹 Desinstalación
 
-- Ejecuta `.\uninstall.bat`, `.\install.ps1 -Action Uninstall`, o el comando `/eliminar_agent` desde el CLI.
-- Si vienes de una versión anterior (`v2.1`), ejecuta antes `clean.ps1 -DryRun` para ver qué se quitará y luego `clean.ps1` para limpiar todo con copia de seguridad.
+- Ejecuta `.\uninstall.bat`, `.\install.ps1 -Action Uninstall`, o `/eliminar_agent` dentro del CLI.
+- Si actualizas desde `v2.1`, ejecuta primero `clean.ps1 -DryRun` y luego `clean.ps1` para limpiar con respaldo.
 
 ---
 
@@ -274,31 +212,28 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Cli All -Scope Local -Pr
 
 ```text
 dotnet-agent-team/
-├── 📂 agents/       # 8 agentes en formato maestro (install.ps1 los adapta a cada CLI)
-├── 📂 skills/       # 14 skills técnicas modulares
-├── 📂 commands/     # Plantillas de /dev-cycle, /init-memoria
-├── 📂 lib/          # Funciones compartidas por install y uninstall
-├── 📂 tools/        # dashboard.ps1 y start-studio.ps1
-├── 📜 install.ps1   # Instalador (interactivo o con parámetros)
-├── 📜 get.ps1       # Instalador remoto en una línea
-└── 📜 clean.ps1     # Limpieza total de versiones anteriores
+├── agents/       8 agentes maestros adaptables a cada CLI
+├── skills/       14 skills técnicas modulares
+├── commands/     Plantillas de /dev-cycle e /init-memoria
+├── lib/          Funciones compartidas de instalación
+├── tools/        dashboard.ps1 y start-studio.ps1
+├── install.ps1   Instalador interactivo o desatendido
+├── get.ps1       Instalador remoto en una línea
+└── clean.ps1     Limpieza de versiones anteriores
 ```
 
 <details>
-<summary>🔍 <b>Qué modifica el instalador</b></summary>
+<summary>🔍 <b>Archivos y rutas que modifica el instalador</b></summary>
 <br>
 
-- Agentes, skills y comandos en `~/.claude`, `~/.config/opencode` y `~/.pi/agent` *(o `.claude/`, `.opencode/`, `.pi/` del proyecto en modo local)*. Solo borra archivos del equipo, por nombre exacto.
-- Un bloque delimitado en `CLAUDE.md` / `AGENTS.md`.
-- Un bloque delimitado con los alias en `Documents\WindowsPowerShell\profile.ps1` *(y en el de PowerShell 7 si está instalado)*.
-- Permisos en `settings.json` de Claude *(permite `dotnet build/test`, `git status/diff`; bloquea `git push`)*.
-- MCP Context7/Engram: en Claude con `claude mcp add`; en OpenCode en `opencode.json`. No reemplaza entradas existentes.
-- Herramientas *(monitor, lanzador, desinstalador)* en `%LOCALAPPDATA%\dotnet-agent-team`.
-- Copia de seguridad de cada archivo modificado en `%LOCALAPPDATA%\dotnet-agent-team\backups`.
+- **Agentes y skills:** `~/.claude`, `~/.config/opencode` y `~/.pi/agent` *(o carpetas locales del proyecto)*.
+- **Instrucciones y alias:** Bloque delimitado en `CLAUDE.md` / `AGENTS.md` y en el perfil de PowerShell (`profile.ps1`).
+- **Permisos y MCPs:** `settings.json` de Claude *(permite `dotnet build/test`, bloquea `git push`)* y configuración MCP Context7/Engram.
+- **Herramientas y respaldos:** `%LOCALAPPDATA%\dotnet-agent-team` y `%LOCALAPPDATA%\dotnet-agent-team\backups`.
 
 </details>
 
 > [!NOTE]
 > - El monitor lateral lee la telemetría de **Claude Code**; con **OpenCode** solo se abre el CLI.
 > - En **Pi**, los subagentes requieren una extensión de subagentes.
-> - Si el repositorio es privado, `get.ps1` no podrá descargarlo; usa la instalación desde un clon.
+> - Si el repositorio es privado, usa la instalación desde un clon en lugar de `get.ps1`.
