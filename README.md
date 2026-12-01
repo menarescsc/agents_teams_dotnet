@@ -226,3 +226,7 @@ dotnet-agent-team/
 > * El monitor lateral lee la telemetría de **Claude Code**; con **OpenCode** solo se abre el CLI.
 > * En **Pi**, los subagentes requieren una extensión de subagentes.
 > * Si el repositorio es privado, usa la instalación desde un clon en lugar de `get.ps1`.
+
+## 📄 Licencia
+
+Distribuido bajo la licencia MIT. Ver [`LICENSE`](LICENSE) para más detalles.
