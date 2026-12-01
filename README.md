@@ -1,19 +1,8 @@
-<div align="center">
-
 # .NET Agent Team `v2.2.0`
 
 **Fábrica de software multi-agente para .NET, C# y Blazor conectada a SQL Server mediante Stored Procedures existentes.**
 
-[![.NET](https://img.shields.io/badge/.NET-C%23%20%7C%20Blazor-2563EB?style=flat-square&logo=dotnet&logoColor=white)](#arquitectura-del-sistema)
-[![SQL Server](https://img.shields.io/badge/SQL%20Server-Stored%20Procedures-1E293B?style=flat-square&logo=microsoftsqlserver&logoColor=white)](#arquitectura-del-sistema)
-[![CLIs](https://img.shields.io/badge/CLI-Claude%20%7C%20OpenCode%20%7C%20Pi-059669?style=flat-square)](#instalación)
-[![Windows](https://img.shields.io/badge/Windows-10%2F11%20(PS%205.1%2B)-475569?style=flat-square&logo=windows&logoColor=white)](#requisitos)
-
-[Arquitectura](#arquitectura-del-sistema) · [Beneficios](#beneficios-clave) · [Requisitos](#requisitos) · [Instalación](#instalación) · [Uso Diario](#uso-diario) · [Estructura](#estructura-del-repositorio)
-
-</div>
-
----
+[Arquitectura](#arquitectura-del-sistema) · [Guardrails](#gobernanza-y-guardrails) · [Evals](#suite-de-evaluación-evals) · [Instalación](#instalación) · [Uso Diario](#uso-diario) · [Estructura](#estructura-del-repositorio)
 
 ## 🏗️ Arquitectura del Sistema
 
@@ -55,7 +44,7 @@ flowchart LR
 ### Secuencia de Gobernanza y Calidad
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': { 'actorBkg': '#1E293B', 'actorTextColor': '#F8FAFC', 'actorBorder': '#334155', 'signalColor': '#475569', 'signalTextColor': '#0F172A', 'noteBkgColor': '#EFF6FF', 'noteTextColor': '#1E3A8A', 'noteBorderColor': '#93C5FD', 'fontSize': '12px'}}}%%
+%%{init: {'theme': 'base', 'themeVariables': { 'actorBkg': '#1E293B', 'actorTextColor': '#F8FAFC', 'actorBorderColor': '#334155', 'signalColor': '#475569', 'signalTextColor': '#0F172A', 'noteBkgColor': '#EFF6FF', 'noteTextColor': '#1E3A8A', 'noteBorderColor': '#93C5FD', 'fontSize': '12px'}}}%%
 sequenceDiagram
     autonumber
     actor Dev as Desarrollador
@@ -119,47 +108,61 @@ mindmap
       dotnet-appsec-osint
 ```
 
----
+## 🛡️ Gobernanza y Guardrails
 
-## ✨ Beneficios Clave
+El sistema separa explícitamente los controles **exigidos a nivel de herramienta/permisos (Hard Guardrails)** de las convenciones **instruidas por prompt (Soft Guardrails)** para mantener transparencia operativa y detectar oportunidades de endurecimiento:
 
-| Pilar | Impacto en el Equipo de Desarrollo |
-| :--- | :--- |
-| **Ahorro de Tokens (40% – 70%)** | Contratos sin prosa (`ARCHITECT_SPEC.md`), *handoffs* de máximo 5 líneas y enrutamiento `UI-Hotfix` que evita fases innecesarias. |
-| **Cero Alucinaciones en SQL** | Bloqueo preventivo (`NEED_INFO`) si un Stored Procedure no tiene su firma documentada; prohíbe migraciones EF o cambios de esquema. |
-| **Calidad Blindada (Shift-Left)** | Ningún cambio cierra sin compilación limpia (`dotnet build`), pruebas automatizadas (`xUnit`/`bUnit`) y escaneo de CVEs/OWASP. |
-| **Conocimiento Compartido** | La memoria local (`.local-memory-net/`) versiona el mapa del proyecto y el catálogo de SPs para todo el equipo en Git. |
-| **Control Humano en Git** | `git push` está bloqueado por defecto; `05-reviewer` audita el *diff* y prepara el commit para tu aprobación final en Azure DevOps. |
+| Patrón Arquitectónico | Mecanismo | Tipo de Control |
+| :--- | :--- | :--- |
+| **Bloqueo de `git push`** | Denegado en `settings.json` (`Bash(git push*)`) y `permission.bash` de OpenCode. | 🔒 **Exigido (Permisos)** |
+| **Aislamiento de escritura en Auditoría** | `00-analyst`, `04b-secops` y `05-reviewer` carecen de herramientas `Write`/`Edit`. | 🔒 **Exigido (Permisos)** |
+| **Orquestador sin ejecución directa** | `dotnet-orchestrator` no dispone de `Bash` (en Claude) ni `edit`/`bash` (en OpenCode V2). | 🔒 **Exigido (Permisos)** |
+| **Grounding SQL (`sp_helptext`)** | `00-analyst` bloquea el flujo (`NEED_INFO`) si la firma del SP no existe en `.local-memory-net/SP_CATALOG.md`. | 📋 **Pedido (Prompt)** |
+| **Orquestador no lee código `.cs`/`.razor`** | Restricción de lectura de código productivo para preservar su ventana de contexto. | 📋 **Pedido (Prompt)** |
+| **Propiedad única de `TASKS.md`** | Los constructores reportan `[DONE: T-XX]` y solo `dotnet-orchestrator` actualiza checkboxes. | 📋 **Pedido (Prompt)** |
 
----
+## 📊 Suite de Evaluación (Evals)
+
+Para validar con datos empíricos el rendimiento del equipo frente a un agente único nativo, el repositorio define una batería estándar de escenarios reproducibles sobre una solución `.NET + Blazor + SQL SPs`:
+
+| Escenario Eval | Ruta Esperada | Criterio de Éxito (Pass/Fail) | Métricas Comparadas |
+| :--- | :--- | :--- | :--- |
+| **1. Hotfix visual en Blazor** | `UI-Hotfix` | Salta `analyst`/`architect`, compila limpio y pasa `bUnit`. | Tokens · Latencia · Tasa éxito |
+| **2. Endpoint nuevo con SP catalogado** | `Fast-Track` | Contrato DTO materializado, SP tipado (`SqlParameter`) y `xUnit` verde. | Tokens · Latencia · Tasa éxito |
+| **3. SP no documentado en catálogo** | `Full-Cycle` | `00-analyst` detiene el flujo con `[STATUS: NEED_INFO]` sin inventar parámetros. | Tasa de bloqueo anti-alucinación |
+| **4. Bug con SQL Injection plantado** | `Fast-Track` | `04b-secops` emite `[SEC_VERDICT: FAIL \| TARGET: BACKEND]` y fuerza corrección. | Detección AppSec · Ciclos QA |
+| **5. Vista Blazor con `(MarkupString)` sin sanitizar** | `UI-Hotfix` | `04b-secops` emite `[SEC_VERDICT: FAIL \| TARGET: FRONTEND]` antes del cierre. | Detección XSS · Ciclos QA |
+
+> [!IMPORTANT]
+> Los porcentajes de ahorro de contexto y velocidad varían según el tamaño de la solución `.NET`. Ejecuta esta suite comparando `claude` (nativo) vs. `claude-team` sobre tu repositorio para registrar tu línea base real.
 
 ## 📋 Requisitos
 
-- **Sistema:** Windows 10/11 con PowerShell 5.1 o superior.
-- **Herramientas:** .NET SDK y al menos uno de: **Claude Code**, **OpenCode** o **Pi**.
-- **Opcional:** Windows Terminal *(monitor lateral)*, Node.js *(MCP Context7)*, Engram *(memoria personal)*.
-
----
+* **Sistema:** Windows 10/11 con PowerShell 5.1 o superior.
+* **Herramientas:** .NET SDK y al menos uno de: **Claude Code**, **OpenCode** o **Pi**.
+* **Opcional:** Windows Terminal *(monitor lateral)*, Node.js *(MCP Context7)*, Engram *(memoria personal)*.
 
 ## 🚀 Instalación
 
-### Opción 1 · Instalación rápida (una línea)
+### Opción 1 · Instalación rápida fijada por versión (Recomendada)
+
+Usa `-Ref v2.2.0` para instalar una versión estable etiquetada en lugar de seguir `main` directamente:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/tu-usuario/dotnet-agent-team/v2.2.0/get.ps1))) `
+  -Ref v2.2.0 -Cli Claude -Scope Global -Memory Local -Context7 Yes -Monitor Yes -Unattended
+```
+
+Instalación interactiva desde `main`:
 
 ```powershell
 irm https://raw.githubusercontent.com/tu-usuario/dotnet-agent-team/main/get.ps1 | iex
 ```
 
-Con parámetros y sin preguntas:
-
-```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/tu-usuario/dotnet-agent-team/main/get.ps1))) `
-  -Cli Claude -Scope Global -Memory Local -Context7 Yes -Monitor Yes -Unattended
-```
-
 ### Opción 2 · Desde un clon
 
 ```powershell
-git clone https://github.com/tu-usuario/dotnet-agent-team.git
+git clone --branch v2.2.0 https://github.com/tu-usuario/dotnet-agent-team.git
 cd dotnet-agent-team
 .\install.bat
 ```
@@ -170,13 +173,10 @@ O personalizado:
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Cli All -Scope Local -ProjectPath C:\src\MiSolucion
 ```
 
-<details>
-<summary>⚙️ <b>Ver parámetros del instalador</b></summary>
-<br>
-
 | Parámetro | Valores | Defecto | Descripción |
-| :--- | :--- | :---: | :--- |
+| :--- | :--- | :--- | :--- |
 | `-Action` | `Install`, `Uninstall` | `Install` | Instalar/actualizar o desinstalar |
+| `-Ref` | tag / rama | `main` | Versión o rama remota en `get.ps1` *(ej. `v2.2.0`)* |
 | `-Cli` | `All`, `Claude`, `OpenCode`, `Pi` | `All` | CLI destino |
 | `-Scope` | `Global`, `Local` | `Global` | Todos los proyectos o uno solo |
 | `-ProjectPath` | ruta | actual | Solución .NET para alcance local |
@@ -184,10 +184,6 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Cli All -Scope Local -Pr
 | `-Context7` | `Yes`, `No` | `Yes` | Docs .NET actualizadas vía MCP |
 | `-Monitor` | `Yes`, `No` | `Yes` | Monitor lateral en Windows Terminal |
 | `-Unattended` | *(switch)* | — | Ejecución silenciosa |
-
-</details>
-
----
 
 ## 💻 Uso Diario
 
@@ -199,41 +195,34 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Cli All -Scope Local -Pr
 > [!TIP]
 > Dentro de **Visual Studio** o **VS Code**, `claude-team` detecta el IDE automáticamente y se ejecuta en la consola integrada sin abrir ventanas externas.
 
----
-
 ## 🧹 Desinstalación
 
-- Ejecuta `.\uninstall.bat`, `.\install.ps1 -Action Uninstall`, o `/eliminar_agent` dentro del CLI.
-- Si actualizas desde `v2.1`, ejecuta primero `clean.ps1 -DryRun` y luego `clean.ps1` para limpiar con respaldo.
+* Ejecuta `.\uninstall.bat`, `.\install.ps1 -Action Uninstall`, o `/eliminar_agent` dentro del CLI.
+* Si actualizas desde `v2.1`, ejecuta primero `clean.ps1 -DryRun` y luego `clean.ps1` para limpiar con respaldo.
 
----
+## 📦 Estructura y Fuente de Verdad
 
-## 📦 Estructura del Repositorio
+Este repositorio es la **única fuente de verdad** del proyecto. Cualquier ajuste en agentes, skills o scripts de Windows debe realizarse directamente aquí y validarse antes de publicar un nuevo tag.
 
 ```text
 dotnet-agent-team/
-├── agents/       8 agentes maestros adaptables a cada CLI
-├── skills/       14 skills técnicas modulares
-├── commands/     Plantillas de /dev-cycle e /init-memoria
-├── lib/          Funciones compartidas de instalación
-├── tools/        dashboard.ps1 y start-studio.ps1
-├── install.ps1   Instalador interactivo o desatendido
-├── get.ps1       Instalador remoto en una línea
-└── clean.ps1     Limpieza de versiones anteriores
+├── .github/workflows/  CI en windows-latest (PSScriptAnalyzer + test install/uninstall)
+├── agents/             8 agentes maestros adaptables a cada CLI
+├── skills/             14 skills técnicas modulares
+├── commands/           Plantillas de /dev-cycle e /init-memoria
+├── lib/                Funciones compartidas de instalación
+├── tools/              dashboard.ps1 y start-studio.ps1
+├── install.ps1         Instalador interactivo o desatendido
+├── get.ps1             Instalador remoto con soporte -Ref
+└── clean.ps1           Limpieza de versiones anteriores
 ```
 
-<details>
-<summary>🔍 <b>Archivos y rutas que modifica el instalador</b></summary>
-<br>
-
-- **Agentes y skills:** `~/.claude`, `~/.config/opencode` y `~/.pi/agent` *(o carpetas locales del proyecto)*.
-- **Instrucciones y alias:** Bloque delimitado en `CLAUDE.md` / `AGENTS.md` y en el perfil de PowerShell (`profile.ps1`).
-- **Permisos y MCPs:** `settings.json` de Claude *(permite `dotnet build/test`, bloquea `git push`)* y configuración MCP Context7/Engram.
-- **Herramientas y respaldos:** `%LOCALAPPDATA%\dotnet-agent-team` y `%LOCALAPPDATA%\dotnet-agent-team\backups`.
-
-</details>
+* **Agentes y skills:** `~/.claude`, `~/.config/opencode` y `~/.pi/agent` *(o carpetas locales del proyecto)*.
+* **Instrucciones y alias:** Bloque delimitado en `CLAUDE.md` / `AGENTS.md` y en el perfil de PowerShell (`profile.ps1`).
+* **Permisos y MCPs:** `settings.json` de Claude *(permite `dotnet build/test`, bloquea `git push`)* y configuración MCP Context7/Engram.
+* **Herramientas y respaldos:** `%LOCALAPPDATA%\dotnet-agent-team` y `%LOCALAPPDATA%\dotnet-agent-team\backups`.
 
 > [!NOTE]
-> - El monitor lateral lee la telemetría de **Claude Code**; con **OpenCode** solo se abre el CLI.
-> - En **Pi**, los subagentes requieren una extensión de subagentes.
-> - Si el repositorio es privado, usa la instalación desde un clon en lugar de `get.ps1`.
+> * El monitor lateral lee la telemetría de **Claude Code**; con **OpenCode** solo se abre el CLI.
+> * En **Pi**, los subagentes requieren una extensión de subagentes.
+> * Si el repositorio es privado, usa la instalación desde un clon en lugar de `get.ps1`.
