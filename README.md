@@ -2,7 +2,7 @@
 
 **Fábrica de software multi-agente para .NET, C# y Blazor conectada a SQL Server mediante Stored Procedures existentes.**
 
-[Arquitectura](#arquitectura-del-sistema) · [Guardrails](#gobernanza-y-guardrails) · [Evals](#suite-de-evaluación-evals) · [Instalación](#instalación) · [Uso Diario](#uso-diario) · [Estructura](#estructura-y-fuente-de-verdad)
+[Arquitectura](#arquitectura-del-sistema) · [Novedades v2.3.0](#novedades-v230) · [Guardrails](#gobernanza-y-guardrails) · [Evals](#suite-de-evaluación-evals) · [Instalación](#instalación) · [Uso Diario](#uso-diario) · [Estructura](#estructura-y-fuente-de-verdad)
 
 ## 🏗️ Arquitectura del Sistema
 
@@ -109,6 +109,16 @@ mindmap
       dotnet-secops-supplychain
 ```
 
+## ✨ Novedades v2.3.0
+
+| Mejora | Qué cambia |
+| :--- | :--- |
+| **Grounding SQL** | `sync-sp-catalog.ps1` lleva a `SP_CATALOG.md` las firmas y ResultSets reales de los SPs, en solo lectura y sin guardar secretos. |
+| **Paralelismo seguro** | Solo `01-architect` crea o modifica contratos compartidos; backend y frontend piden cambios con `CONTRACT_CHANGE_REQUEST`. |
+| **Hard Guardrails** | `guard-hook.ps1` (hooks de Claude Code) y permisos por agente (OpenCode) aplican las restricciones del orquestador y de `04b-secops`. |
+| **Diagnóstico accionable** | `04-qa` adjunta un `Diagnóstico de Causa Raíz`; `04b-secops` indica el `ORIGEN` de cada hallazgo (SAST o Secreto/CVE). |
+| **Checkpoints y rollback** | Checkpoint Git al iniciar; tras 3 ciclos fallidos, `[CYCLE_ABORTED: MAX_RETRIES]` con opción de revertir o aislar en `wip/<feature>`. |
+
 ## 🛡️ Gobernanza y Guardrails
 
 El sistema separa explícitamente los controles **exigidos a nivel de herramienta/permisos (Hard Guardrails)** de las convenciones **instruidas por prompt (Soft Guardrails)** para mantener transparencia operativa y máxima seguridad en entornos corporativos:
@@ -116,11 +126,14 @@ El sistema separa explícitamente los controles **exigidos a nivel de herramient
 | Patrón Arquitectónico | Mecanismo | Tipo de Control |
 | :--- | :--- | :--- |
 | **Bloqueo de `git push`** | Denegado en `settings.json` (`Bash(git push*)`) y `permission.bash` de OpenCode. | 🔒 **Exigido (Permisos)** |
-| **Aislamiento de escritura en Auditoría** | `00-analyst`, `04b-secops` y `05-reviewer` carecen de herramientas `Write`/`Edit`. | 🔒 **Exigido (Permisos)** |
-| **Orquestador sin ejecución ni lectura de código** | `dotnet-orchestrator` sin `Bash` ni `Read` sobre `.cs`/`.razor` para preservar contexto. | 🔒 **Exigido (Permisos)** |
-| **SecOps 100% local (sin red/OSINT)** | `04b-secops` sin herramientas web; restringido a `git diff` y `dotnet list package`. | 🔒 **Exigido (Permisos)** |
+| **Aislamiento de escritura en Auditoría** | `00-analyst`, `04-qa`, `04b-secops` y `05-reviewer` carecen de herramientas `Write`/`Edit`. | 🔒 **Exigido (Permisos)** |
+| **Orquestador sin lectura de código** | Bloquea `Read`/`Grep` sobre `.cs`, `.razor`, `.cshtml` y `.sql`. Claude Code: hook de `guard-hook.ps1`. OpenCode: `permission.read`. Sin shell en OpenCode; en Claude Code conserva `Bash` (lo necesita `/eliminar_agent`) y la regla de no ejecutar comandos es de prompt. | 🔒 **Exigido (Hook / Permisos)** |
+| **SecOps 100% local (sin red/OSINT)** | `04b-secops` sin `WebFetch`/`WebSearch`; solo puede ejecutar `git status`, `git diff` y `dotnet list package --vulnerable`, sin encadenar ni redirigir. Claude Code: `disallowedTools` + hook de `guard-hook.ps1`. OpenCode: permisos por agente. | 🔒 **Exigido (Hook / Permisos)** |
 | **Grounding SQL (`sync-sp-catalog.ps1`)** | Sincronización solo-lectura de esquemas SP y bloqueo `NEED_INFO` si falta firma. | 📋 **Pedido + Script** |
 | **Propiedad única de contratos y `TASKS.md`** | `01-architect` crea DTOs/interfaces exclusivos; `dotnet-orchestrator` marca checkboxes. | 📋 **Pedido (Prompt)** |
+
+> [!NOTE]
+> Los hooks de Claude Code se aplican cuando el orquestador se lanza con `claude-team` (`claude --agent dotnet-orchestrator`). Si usas `/dev-cycle` en una sesión normal de `claude`, el bloqueo de lectura del orquestador es solo una instrucción de prompt. En **Pi** no hay permisos por agente: allí todos los guardrails son de prompt.
 
 ## 📊 Suite de Evaluación (Evals)
 
@@ -142,7 +155,7 @@ Para validar con datos empíricos el rendimiento del equipo frente a un agente �
 
 * **Sistema:** Windows 10/11 con PowerShell 5.1 o superior.
 * **Herramientas:** .NET SDK y al menos uno de: **Claude Code**, **OpenCode** o **Pi**.
-* **Opcional:** Windows Terminal *(monitor lateral)*, Node.js *(MCP Context7)*, Engram *(memoria personal)*.
+* **Opcional:** Windows Terminal *(monitor lateral)*, Node.js *(MCP Context7)*, Engram *(memoria personal)*, acceso de lectura a SQL Server *(para `sync-sp-catalog.ps1`)*.
 
 ## 🚀 Instalación
 
@@ -191,8 +204,18 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Cli All -Scope Local -Pr
 
 1. Abre una terminal **nueva** dentro de tu solución `.NET`.
 2. Ejecuta `claude-team` *(o `opencode-team`)*.
-3. Primera vez en el proyecto: `/init-memoria` *(opcionalmente sincroniza SPs con `sync-sp-catalog.ps1`)*.
-4. Pide directamente lo que necesitas desarrollar o corregir en **lenguaje natural** — el orquestador activa el ciclo automáticamente *(o usa `/dev-cycle <descripción>` si deseas forzar una auditoría `Full-Cycle` explícita)*.
+3. Primera vez en el proyecto: `/init-memoria`.
+4. Sincroniza el catálogo de Stored Procedures *(recomendado; solo lectura, sin guardar secretos)*:
+
+   ```powershell
+   # Windows Authentication
+   powershell -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\dotnet-agent-team\sync-sp-catalog.ps1" -Server localhost -Database MiBase -Filter 'dbo.usp_%'
+
+   # Sin -Server/-Database: usa $env:DOTNET_AGENT_SQL_CONN o los dotnet user-secrets del proyecto de inicio
+   powershell -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\dotnet-agent-team\sync-sp-catalog.ps1" -StartupProject .\src\MiApi\MiApi.csproj
+   ```
+
+5. Pide lo que necesitas desarrollar o corregir en **lenguaje natural**: con `claude-team` hablas directamente con el orquestador, que elige la ruta. También puedes usar `/dev-cycle <descripción>`.
 
 > [!TIP]
 > Dentro de **Visual Studio** o **VS Code**, `claude-team` detecta el IDE automáticamente y se ejecuta en la consola integrada sin abrir ventanas externas.
@@ -213,16 +236,20 @@ agents_teams_dotnet/
 ├── skills/             15 skills técnicas modulares
 ├── commands/           Plantillas de /dev-cycle (opcional) e /init-memoria
 ├── lib/                Funciones compartidas de instalación
-├── tools/              dashboard.ps1, start-studio.ps1 y sync-sp-catalog.ps1
+├── tools/
+│   ├── dashboard.ps1        Monitor lateral en vivo
+│   ├── start-studio.ps1     Lanzador claude-team / opencode-team
+│   ├── guard-hook.ps1       Hard Guardrails (hooks PreToolUse de Claude Code)
+│   └── sync-sp-catalog.ps1  Sincronización de SP_CATALOG.md desde SQL Server (solo lectura)
 ├── install.ps1         Instalador interactivo o desatendido
-├── get.ps1             Instalador remoto con soporte -Ref
+├── get.ps1             Instalador remoto con soporte -Ref (rama o tag)
 └── clean.ps1           Limpieza de versiones anteriores
 ```
 
 * **Agentes y skills:** `~/.claude`, `~/.config/opencode` y `~/.pi/agent` *(o carpetas locales del proyecto)*.
 * **Instrucciones y alias:** Bloque delimitado en `CLAUDE.md` / `AGENTS.md` y en el perfil de PowerShell (`profile.ps1`).
-* **Permisos y MCPs:** `settings.json` de Claude *(permite `dotnet build/test`, bloquea `git push`)* y configuración MCP Context7/Engram.
-* **Herramientas y respaldos:** `%LOCALAPPDATA%\dotnet-agent-team` y `%LOCALAPPDATA%\dotnet-agent-team\backups`.
+* **Permisos, hooks y MCPs:** `settings.json` de Claude *(permite `dotnet build/test`, bloquea `git push`)*, hooks `PreToolUse` en el frontmatter de `dotnet-orchestrator` y `04b-secops`, permisos por agente en OpenCode y configuración MCP Context7/Engram.
+* **Herramientas y respaldos:** `%LOCALAPPDATA%\dotnet-agent-team` *(incluye `guard-hook.ps1` y `sync-sp-catalog.ps1`)* y `%LOCALAPPDATA%\dotnet-agent-team\backups`.
 
 > [!NOTE]
 > * El monitor lateral lee la telemetría de **Claude Code**; con **OpenCode** solo se abre el CLI.
