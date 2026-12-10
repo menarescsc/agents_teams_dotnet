@@ -1,7 +1,7 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    Desinstala .NET Agent Team 2.2.0 sin tocar otras configuraciones.
+    Desinstala .NET Agent Team 2.3.0 sin tocar otras configuraciones.
 .EXAMPLE
     .\uninstall.ps1
 .EXAMPLE

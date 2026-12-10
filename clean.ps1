@@ -36,7 +36,7 @@ $script:Changes = 0
 $Agents   = @('dotnet-orchestrator', '00-analyst', '01-architect', '02-backend', '03-frontend', '04-qa', '04b-secops', '05-reviewer')
 $Skills   = @('ub-mode', 'step-by-step-tasks', 'dotnet-sql-stored-procedures', 'dotnet-efcore-sql', 'dotnet-clean-api',
               'dotnet-blazor-ui', 'dotnet-testing-qa', 'dotnet-e2e-playwright', 'dotnet-root-cause-debug', 'dotnet-appsec-osint',
-              'dotnet-auth-identity', 'dotnet-realtime-background', 'dotnet-observability-logging', 'dotnet-resilience-performance')
+              'dotnet-appsec-owasp', 'dotnet-secops-supplychain', 'dotnet-auth-identity', 'dotnet-realtime-background', 'dotnet-observability-logging', 'dotnet-resilience-performance')
 $Commands = @('dev-cycle', 'init-memoria', 'eliminar_agent')
 $OurRules = @(
     'Bash(dotnet test *)', 'Bash(dotnet build *)', 'Bash(dotnet list *)', 'Bash(git status*)', 'Bash(git diff*)', 'Bash(git push*)',

@@ -1,6 +1,6 @@
-# Instalador remoto de .NET Agent Team 2.2.0
-#   Interactivo:   irm https://raw.githubusercontent.com/tu-usuario/dotnet-agent-team/main/get.ps1 | iex
-#   Con opciones:  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/tu-usuario/dotnet-agent-team/main/get.ps1))) -Cli Claude -Scope Global -Unattended
+# Instalador remoto de .NET Agent Team 2.3.0
+#   Interactivo:   irm https://raw.githubusercontent.com/menarescsc/agents_teams_dotnet/main/get.ps1 | iex
+#   Con opciones:  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/menarescsc/agents_teams_dotnet/main/get.ps1))) -Cli Claude -Scope Global -Unattended
 [CmdletBinding()]
 param(
     [string]$Ref = 'main',
@@ -18,7 +18,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$url = 'https://github.com/tu-usuario/dotnet-agent-team/archive/refs/heads/' + $Ref + '.zip'
+$url = 'https://github.com/menarescsc/agents_teams_dotnet/archive/' + $Ref + '.zip'
 $tmp = Join-Path $env:TEMP ('dotnet-agent-team-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tmp -Force | Out-Null
 
