@@ -1,4 +1,4 @@
-﻿# Monitor lateral de .NET Agent Team 2.2.0 (telemetria de Claude Code)
+﻿# Monitor lateral de .NET Agent Team 2.3.0 (telemetria de Claude Code)
 param(
     [string]$ProjectPath = (Get-Location).Path,
     [int]$RefreshSeconds = 1,
@@ -162,7 +162,7 @@ while ($true) {
 
     try { [Console]::SetCursorPosition(0, 0) } catch { Clear-Host }
 
-    Write-Host (Format-Line ('== TEAM 2.2.0 [' + (Get-Date -Format 'HH:mm:ss') + ']')) -ForegroundColor Cyan
+    Write-Host (Format-Line ('== TEAM 2.3.0 [' + (Get-Date -Format 'HH:mm:ss') + ']')) -ForegroundColor Cyan
     Write-Host (Format-Line ($proj + ' | ' + $Live.Route)) -ForegroundColor Yellow
 
     $cCol = if ($ctxPct -lt 60) { 'Green' } elseif ($ctxPct -lt 85) { 'Yellow' } else { 'Red' }

@@ -1,4 +1,4 @@
-﻿# Lanzador de .NET Agent Team 2.2.0: abre el CLI y, si corresponde, el monitor lateral
+﻿# Lanzador de .NET Agent Team 2.3.0: abre el CLI y, si corresponde, el monitor lateral
 param(
     [string]$ProjectPath = (Get-Location).Path,
     [ValidateSet('claude', 'opencode')] [string]$Cli = 'claude',

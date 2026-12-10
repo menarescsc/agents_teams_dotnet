@@ -1,7 +1,7 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    Instalador de .NET Agent Team 2.2.0 para Claude Code, OpenCode y Pi.
+    Instalador de .NET Agent Team 2.3.0 para Claude Code, OpenCode y Pi.
 .DESCRIPTION
     Sin parametros funciona en modo interactivo. Con -Unattended no pregunta nada
     y usa los valores pasados o los valores por defecto.
@@ -102,6 +102,30 @@ function Read-MasterAgent([string]$Path) {
     }
     $meta['body'] = $m.Groups[2].Value.Trim()
     return $meta
+}
+
+function Split-List([string]$Value) {
+    return @($Value -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+
+# Hard Guardrails para Claude Code: hooks PreToolUse en el frontmatter del agente (aplican tambien con --agent).
+function Get-ClaudeGuardHooks([string]$Guard) {
+    if (-not $Guard) { return @() }
+    $matcher = switch ($Guard) {
+        'OrchestratorRead' { 'Read|Grep' }
+        'SecopsBash'       { 'Bash' }
+        default            { throw "Guard desconocido en el frontmatter: $Guard" }
+    }
+    $guardPath = (Join-Path $ToolDir 'guard-hook.ps1').Replace('\', '/')
+    $command   = 'powershell -NoProfile -ExecutionPolicy Bypass -File "' + $guardPath + '" -Mode ' + $Guard
+    return @(
+        'hooks:',
+        '  PreToolUse:',
+        ('    - matcher: "' + $matcher + '"'),
+        '      hooks:',
+        '        - type: command',
+        ("          command: '" + $command.Replace("'", "''") + "'")
+    )
 }
 
 function Copy-TeamFile([string]$Source, [string]$Destination) {
@@ -206,6 +230,8 @@ function Install-Tooling {
     New-Item -ItemType Directory -Path (Join-Path $ToolDir 'lib') -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $SourceRoot 'tools\dashboard.ps1')    -Destination $ToolDir -Force
     Copy-Item -LiteralPath (Join-Path $SourceRoot 'tools\start-studio.ps1') -Destination $ToolDir -Force
+    Copy-Item -LiteralPath (Join-Path $SourceRoot 'tools\guard-hook.ps1')   -Destination $ToolDir -Force
+    Copy-Item -LiteralPath (Join-Path $SourceRoot 'tools\sync-sp-catalog.ps1') -Destination $ToolDir -Force
     Copy-Item -LiteralPath (Join-Path $SourceRoot 'uninstall.ps1')          -Destination $ToolDir -Force
     Copy-Item -LiteralPath (Join-Path $SourceRoot 'lib\common.ps1')         -Destination (Join-Path $ToolDir 'lib') -Force
     Write-TextFile -Path (Join-Path $ToolDir 'VERSION') -Content $TeamVersion
@@ -217,8 +243,11 @@ function Install-Claude($T) {
     foreach ($ag in $Agents) {
         $model = if ($ag.tier -eq 'smart') { 'sonnet' } else { 'haiku' }
         $lines = @('---', ('name: ' + $ag.name), ('description: "' + $ag.description + '"'))
-        if ($ag.claude_tools) { $lines += ('tools: ' + $ag.claude_tools) }
-        $lines += ('model: ' + $model), '---', '', $ag.body
+        if ($ag.claude_tools)      { $lines += ('tools: ' + $ag.claude_tools) }
+        if ($ag.claude_disallowed) { $lines += ('disallowedTools: ' + $ag.claude_disallowed) }
+        $lines += ('model: ' + $model)
+        $lines += Get-ClaudeGuardHooks $ag.guard
+        $lines += '---', '', $ag.body
         Write-TextFile -Path (Join-Path $b ('agents\' + $ag.name + '.md')) -Content ($lines -join "`r`n")
     }
     Copy-Skills $b
@@ -251,11 +280,21 @@ function Install-OpenCode($T) {
     $skillDir = Get-OpenCodeDir $b 'skills' 'skill'
     foreach ($ag in $Agents) {
         $lines = @('---', ('description: "' + $ag.description + '"'), ('mode: ' + $ag.mode), 'permission:', ('  edit: ' + $ag.edit))
-        if ($ag.bash -eq 'allow') {
+        if ($ag.bash -eq 'allow' -and $ag.bash_allow) {
+            # Lista blanca estricta: todo lo demas se deniega.
+            $lines += '  bash:', '    "*": deny'
+            foreach ($p in (Split-List $ag.bash_allow)) { $lines += ('    "' + $p + '": allow') }
+            $lines += '    "git push*": deny'
+        } elseif ($ag.bash -eq 'allow') {
             $lines += '  bash:', '    "*": allow', '    "git commit*": ask', '    "git push*": deny'
         } else {
             $lines += '  bash: deny'
         }
+        if ($ag.read_deny) {
+            $lines += '  read:', '    "*": allow'
+            foreach ($p in (Split-List $ag.read_deny)) { $lines += ('    "' + $p + '": deny') }
+        }
+        if ($ag.net -eq 'deny') { $lines += '  webfetch: deny', '  websearch: deny' }
         $lines += '---', '', $ag.body
         Write-TextFile -Path (Join-Path $b ($agentDir + '\' + $ag.name + '.md')) -Content ($lines -join "`r`n")
     }

@@ -1,7 +1,7 @@
-﻿# Funciones compartidas por install.ps1 y uninstall.ps1 - .NET Agent Team 2.2.0
+﻿# Funciones compartidas por install.ps1 y uninstall.ps1 - .NET Agent Team 2.3.0
 # Este archivo se carga con dot-sourcing; no lo ejecutes directamente.
 
-$TeamVersion = '2.2.0'
+$TeamVersion = '2.3.0'
 $ToolDir     = Join-Path $env:LOCALAPPDATA 'dotnet-agent-team'
 $BackupDir   = Join-Path $ToolDir ('backups\' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 $Utf8NoBom   = New-Object System.Text.UTF8Encoding($false)
@@ -15,8 +15,10 @@ $LegacyProfBegin = '# BEGIN DOTNET-STUDIO-ALIAS'
 $LegacyProfEnd   = '# END DOTNET-STUDIO-ALIAS'
 
 $TeamAgents   = @('dotnet-orchestrator', '00-analyst', '01-architect', '02-backend', '03-frontend', '04-qa', '04b-secops', '05-reviewer')
-$TeamSkills   = @('ub-mode', 'step-by-step-tasks', 'dotnet-sql-stored-procedures', 'dotnet-efcore-sql', 'dotnet-clean-api', 'dotnet-blazor-ui', 'dotnet-testing-qa', 'dotnet-e2e-playwright', 'dotnet-root-cause-debug', 'dotnet-appsec-osint', 'dotnet-auth-identity', 'dotnet-realtime-background', 'dotnet-observability-logging', 'dotnet-resilience-performance')
+$TeamSkills   = @('ub-mode', 'step-by-step-tasks', 'dotnet-sql-stored-procedures', 'dotnet-efcore-sql', 'dotnet-clean-api', 'dotnet-blazor-ui', 'dotnet-testing-qa', 'dotnet-e2e-playwright', 'dotnet-root-cause-debug', 'dotnet-appsec-owasp', 'dotnet-secops-supplychain', 'dotnet-auth-identity', 'dotnet-realtime-background', 'dotnet-observability-logging', 'dotnet-resilience-performance')
 $TeamCommands = @('dev-cycle', 'init-memoria', 'eliminar_agent')
+# Skills de versiones anteriores: se borran al instalar/desinstalar para no dejar huerfanos.
+$LegacySkills = @('dotnet-appsec-osint')
 
 function Write-Info([string]$Text) { Write-Host "[..] $Text" -ForegroundColor Gray }
 function Write-Ok([string]$Text)   { Write-Host "[OK] $Text" -ForegroundColor Green }
@@ -75,7 +77,7 @@ function Remove-TeamFromBase([string]$Base) {
         foreach ($a in $TeamAgents) { Remove-IfExists (Join-Path $Base "$sub\$a.md") }
     }
     foreach ($sub in 'skills', 'skill') {
-        foreach ($s in $TeamSkills) { Remove-IfExists (Join-Path $Base "$sub\$s") }
+        foreach ($s in ($TeamSkills + $LegacySkills)) { Remove-IfExists (Join-Path $Base "$sub\$s") }
     }
     foreach ($sub in 'commands', 'command', 'prompts') {
         foreach ($c in $TeamCommands) { Remove-IfExists (Join-Path $Base "$sub\$c.md") }
